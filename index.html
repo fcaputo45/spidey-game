@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Green Goblin · Pumpkin Radar</title>
+<meta name="claude:search" content="Pumpkin Radar è un gioco di caccia al tesoro in casa per due persone. Un giocatore usa il telefono come radar animato per trovare sette zucche nascoste, l'altro guida la caccia da una centrale di controllo inviando indizi di vicinanza, effetti e messaggi in tempo reale. Grafica natalizia con verde acido, viola e arancione, radar sonar configurabile, timer e suoni. Altri nomi: caccia alle zucche, radar game, acqua fuoco fuochino digitale.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b0614">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+
+<!-- ============ HOME: scelta ruolo ============ -->
+<section id="home" class="screen">
+  <div class="home-inner">
+    <img class="logo" src="assets/goblin_sign.webp" alt="Green Goblin">
+    <h1 class="title">PUMPKIN <span>RADAR</span></h1>
+    <p class="tagline">Sette zucche maledette sono nascoste in casa.<br>Trovale tutte prima che esplodano!</p>
+    <label class="codebox">
+      <span>CODICE PARTITA</span>
+      <input id="codeInput" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" value="NATALE">
+    </label>
+    <div class="roles">
+      <button id="goHunter" class="role role-hunter">
+        <img src="assets/pumpkin_target.webp" alt="">
+        <b>CACCIATORE</b><small>Apri il radar</small>
+      </button>
+      <button id="goMaster" class="role role-master">
+        <img src="assets/goblin_laugh.webp" alt="">
+        <b>GOBLIN MASTER</b><small>Centrale di controllo</small>
+      </button>
+    </div>
+    <p id="homeNet" class="netline">Collegamento…</p>
+  </div>
+</section>
+
+<!-- ============ CACCIATORE ============ -->
+<section id="hunter" class="screen" hidden>
+  <div class="snow" aria-hidden="true"></div>
+  <header class="hud">
+    <div class="pill" id="hCount"><img src="assets/pumpkin.webp" alt=""><b id="hCountTxt">0/7</b></div>
+    <div class="pill" id="hTimer"><span class="ico">⏱</span><b id="hTimerTxt">20:00</b></div>
+    <button class="pill btn-ico" id="hMute" aria-label="Audio">🔊</button>
+    <button class="pill btn-ico" id="hExit" aria-label="Esci">✕</button>
+  </header>
+  <div class="danger"><span class="warn">⚠</span><div class="dbar"><i id="hDanger"></i></div></div>
+  <div class="strip" id="hStrip"></div>
+
+  <div class="radar-wrap" id="radarWrap">
+    <div class="radar-frame">
+      <canvas id="radar"></canvas>
+      <img id="target" class="target" src="assets/pumpkin.webp" alt="">
+      <div id="radarMsg" class="radar-msg"></div>
+      <div class="jam" id="jam"></div>
+    </div>
+    <span class="led" id="led"></span>
+  </div>
+
+  <div class="prox">
+    <div id="proxLabel" class="prox-label">IN ATTESA</div>
+    <div class="bars" id="bars"></div>
+  </div>
+
+  <div class="bubble" id="bubble" hidden>
+    <img src="assets/goblin_laugh.webp" alt="">
+    <p id="bubbleTxt"></p>
+  </div>
+  <div class="netchip" id="hNet">…</div>
+
+  <!-- overlay -->
+  <div class="overlay" id="ovStart">
+    <img class="gob" src="assets/goblin_santa.webp" alt="">
+    <h2>RADAR SPENTO</h2>
+    <p>Partita <b id="ovCode"></b></p>
+    <button class="bigbtn" id="startBtn">▶ ATTIVA RADAR</button>
+    <small>Attiva anche l'audio. Tieni il volume alto!</small>
+  </div>
+  <div class="overlay fx" id="ovFound" hidden>
+    <img class="boom" src="assets/explosion.webp" alt="">
+    <img class="banner" src="assets/zucca_trovata.webp" alt="ZUCCA TROVATA!">
+    <p class="big" id="foundTxt">1/7</p>
+  </div>
+  <div class="overlay fx" id="ovCount" hidden><span class="cd-lbl">⚠ PERICOLO ⚠</span><b id="cdNum">10</b></div>
+  <div class="overlay end" id="ovWin" hidden>
+    <canvas id="confetti"></canvas>
+    <img class="casa" src="assets/casa_salva.webp" alt="CASA SALVA!">
+    <div class="winrow"><img src="assets/tree.webp" alt=""><img src="assets/buon_natale.webp" alt="Buon Natale!"></div>
+    <p>Hai conquistato tutte e 7 le zucche.<br>Il Goblin è sconfitto!</p>
+  </div>
+  <div class="overlay end lost" id="ovLost" hidden>
+    <img class="boom2" src="assets/explosion.webp" alt="">
+    <h2>BOOM!</h2>
+    <p>Le zucche sono esplose…<br>Il Goblin ride ancora!</p>
+    <img class="gobl" src="assets/goblin_laugh.webp" alt="">
+  </div>
+  <div class="dist" id="dist"></div>
+  <div class="toast" id="toast"></div>
+  <div class="flash" id="flash"></div>
+</section>
+
+<!-- ============ GOBLIN MASTER ============ -->
+<section id="master" class="screen" hidden>
+  <header class="m-top">
+    <img src="assets/goblin_laugh.webp" alt="">
+    <div class="m-title"><b>CENTRALE GOBLIN</b><small>Partita <span id="mCode"></span> · <span id="mNet">…</span></small></div>
+    <div class="m-hunter" id="mHunter">Cacciatore ?</div>
+    <button class="m-x" id="mExit" aria-label="Esci">✕</button>
+  </header>
+
+  <div class="m-status">
+    <div class="m-timer"><span id="mPhase" class="phase">ATTESA</span><b id="mTimerTxt">20:00</b>
+      <div class="m-tbtns">
+        <button id="mPause">⏸</button><button id="mPlus">+1′</button><button id="mMinus">−1′</button>
+      </div>
+    </div>
+    <div class="m-preview">
+      <div class="radar-frame small"><canvas id="mRadar"></canvas><img id="mTarget" class="target" src="assets/pumpkin.webp" alt=""></div>
+      <small>Anteprima radar<br><b id="mProxTxt">—</b></small>
+    </div>
+  </div>
+
+  <button class="bigbtn m-start" id="mStart">▶ INIZIA LA CACCIA</button>
+
+  <h3>LE 7 ZUCCHE</h3>
+  <div class="m-pumpkins" id="mPumpkins"></div>
+  <button class="bigbtn next" id="mNext" disabled>➜ PROSSIMA ZUCCA</button>
+
+  <h3>INDIZI DI VICINANZA</h3>
+  <div class="grid g5" id="mProx">
+    <button class="cb c-green" data-prox="0"><i>◎</i>LONTANO</button>
+    <button class="cb c-blue" data-prox="1"><i>📶</i>TI STAI AVVICINANDO</button>
+    <button class="cb c-orange" data-prox="2"><i>((•))</i>MOLTO VICINO</button>
+    <button class="cb c-red" data-prox="3"><i>⚠</i>CI SEI QUASI!</button>
+    <button class="cb c-purple" id="mFound"><img src="assets/pumpkin_done.webp" alt="">TROVATA!</button>
+  </div>
+
+  <h3>EFFETTI SPECIALI</h3>
+  <div class="grid g5">
+    <button class="cb c-purple" data-fx="jam"><i>⚡</i>INTERFERENZE</button>
+    <button class="cb c-green" data-fx="laugh"><i>😈</i>RISATA GOBLIN</button>
+    <button class="cb c-purple" data-fx="flash"><i>✺</i>LAMPEGGIA RADAR</button>
+    <button class="cb c-green" data-fx="msgfocus"><i>💬</i>MESSAGGIO</button>
+    <button class="cb c-red" data-fx="count"><i>⏱</i>CONTO ALLA ROVESCIA</button>
+  </div>
+
+  <h3>DISTRAZIONI <small>disturba lo schermo del cacciatore</small></h3>
+  <div class="grid g4">
+    <button class="cb c-green" data-fx="slime"><img src="assets/slime1.webp" alt="">SPLASH SLIME</button>
+    <button class="cb c-green" data-fx="slimewall"><img src="assets/slime5.webp" alt="">COLATA SLIME</button>
+    <button class="cb c-green" data-fx="invade"><img src="assets/goblin_laugh.webp" alt="">INVASIONE GOBLIN</button>
+    <button class="cb c-purple" data-fx="fog"><i>☁</i>NEBBIA TOSSICA</button>
+    <button class="cb c-orange" data-fx="spin"><i>🌀</i>RADAR IMPAZZITO</button>
+    <button class="cb c-dark" data-fx="blackout"><i>🌑</i>BLACKOUT</button>
+    <button class="cb c-blue" data-fx="blizzard"><i>❄</i>BUFERA DI NEVE</button>
+    <button class="cb c-red" data-fx="gifts"><img src="assets/gift_red.webp" alt="">PIOGGIA DI REGALI</button>
+    <button class="cb c-purple" data-fx="flip"><i>🙃</i>SOTTOSOPRA</button>
+    <button class="cb c-orange" data-fx="quake"><i>💥</i>TERREMOTO</button>
+  </div>
+  <p class="m-inv" id="mInv"></p>
+
+  <h3>INCORAGGIAMENTI</h3>
+  <div class="grid g4">
+    <button class="cb c-green" data-fx="bravo"><i>⭐</i>BRAVO!</button>
+    <button class="cb c-orange" data-fx="hot"><i>🔥</i>FUOCO!</button>
+    <button class="cb c-blue" data-fx="cold"><i>🧊</i>ACQUA…</button>
+    <button class="cb c-purple" data-fx="hurry"><i>🏃</i>SBRIGATI!</button>
+  </div>
+
+  <div class="m-msg">
+    <input id="mMsg" maxlength="120" placeholder="Scrivi un messaggio al cacciatore…" autocomplete="off">
+    <button id="mSend">INVIA</button>
+  </div>
+  <div class="chips" id="mQuick"></div>
+
+  <h3>CONFIGURA IL RADAR <button class="dice" id="mDice">🎲 Casuale</button></h3>
+  <div class="cfg">
+    <div class="cfg-row"><span>Stile</span><div class="chips" id="cfgStyle"></div></div>
+    <div class="cfg-row"><span>Colore</span><div class="chips" id="cfgColor"></div></div>
+    <div class="cfg-row"><span>Bersaglio</span><div class="chips" id="cfgTarget"></div></div>
+    <div class="cfg-row"><span>Extra</span><div class="chips" id="cfgExtra"></div></div>
+    <div class="cfg-row"><span>Durata</span><div class="chips" id="cfgDur"></div></div>
+  </div>
+
+  <button class="reset" id="mReset">↺ NUOVA PARTITA</button>
+  <p class="foot" id="mFoot"></p>
+</section>
+
+<script src="js/net.js"></script>
+<script src="js/radar.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
