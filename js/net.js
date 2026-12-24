@@ -4,8 +4,7 @@
    1. CLAUDE  – pagina pubblicata su claude.ai: stanza live (room) + documento salvato (db).
                 Funziona tra dispositivi diversi che aprono la pagina con un account Claude.
    2. LOCALE  – BroadcastChannel + localStorage: solo schede dello STESSO browser (demo).
-   3. NTFY    – sito statico fuori da Claude (es. GitHub Pages): pub/sub gratuito ntfy.sh.
-                Sperimentale: non collaudato tra dispositivi reali.
+   3. MQTT    – sito pubblico fuori da Claude: broker MQTT gratuiti, nessun account.
    Per sostituire il servizio realtime basta aggiungere un adattatore con
    { publish(state), ping(info) } che chiami Net._in(state) e Net._peer(info). */
 (function () {
@@ -25,12 +24,12 @@
     publish(state, persist) { for (const a of this._adapters) { try { a.publish(state, persist); } catch (e) {} } },
     _status() {
       const names = this._adapters.filter(a => a.ok).map(a => a.name);
-      this.mode = names.includes('claude') ? 'claude' : names.includes('ntfy') ? 'ntfy' : names.includes('locale') ? 'locale' : 'offline';
-      this.live = this.mode === 'claude' || this.mode === 'ntfy';
+      this.mode = names.includes('claude') ? 'claude' : names.includes('mqtt') ? 'mqtt' : names.includes('locale') ? 'locale' : 'offline';
+      this.live = this.mode === 'claude' || this.mode === 'mqtt';
       this._onStatus(this.mode);
     },
     label() {
-      return { claude: '🟢 LIVE', ntfy: '🟡 LIVE (ntfy)', locale: '🟠 Solo questo browser', offline: '🔴 Non collegato' }[this.mode];
+      return { claude: '🟢 LIVE', mqtt: '🟢 LIVE', locale: '🟠 Solo questo browser', offline: '🔴 Non collegato' }[this.mode];
     },
     start(code, role) {
       this.code = code; this.role = role;
@@ -112,34 +111,47 @@
     }).catch(() => {});
   })();
 
-  /* ---------- 3. NTFY (solo fuori da Claude, su sito https) ---------- */
+  /* ---------- 3. MQTT (sito pubblico fuori da Claude: nessun account) ----------
+     Broker pubblici gratuiti via WebSocket sicuro. Lo stato è pubblicato "retained":
+     chi entra dopo o ricarica lo riceve subito. Tre broker in parallelo per ridondanza.
+     Il codice partita fa da chiave: chi non lo conosce non vede la partita. */
   (function () {
     const inClaude = !!(window.claude && window.claude.use);
-    const want = /[?&]rt=ntfy/.test(location.search) || (!inClaude && location.protocol === 'https:');
-    if (!want || inClaude) return;
-    const a = { name: 'ntfy', ok: false };
-    const me = Math.random().toString(36).slice(2);
-    let es = null, last = null;
-    const topic = () => 'ggpr-radar-' + Net.code.toLowerCase();
-    const post = o => fetch('https://ntfy.sh/' + topic(), { method: 'POST', body: JSON.stringify(Object.assign({ me }, o)) }).catch(() => {});
-    a.join = () => {
-      if (es) es.close();
-      es = new EventSource('https://ntfy.sh/' + topic() + '/sse');
-      es.onopen = () => { a.ok = true; Net._status(); };
-      es.onerror = () => { a.ok = false; Net._status(); };
-      es.onmessage = e => {
-        try {
-          const m = JSON.parse(JSON.parse(e.data).message);
-          if (m.me === me) return;
-          if (m.k === 's') Net._in(m.s); else if (m.k === 'p') Net._peer(m.p); else if (m.k === 'q' && last && Net.role === 'master') post({ k: 's', s: last });
-        } catch (err) {}
-      };
-      if (Net.role === 'hunter') setTimeout(() => post({ k: 'q' }), 800);
+    if (inClaude || !window.mqtt || !/^https?:$/.test(location.protocol)) return;
+    const BROKERS = window.GG_BROKERS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+    const a = { name: 'mqtt', ok: false };
+    const base = () => 'ggpr-radar/v1/' + Net.code.toLowerCase();
+    let clients = [], lastState = null, waiters = [], subBase = null;
+    const refresh = () => { a.ok = clients.some(c => c.connected); Net._status(); };
+    const subscribe = c => { if (c.connected && Net.role) c.subscribe(base() + '/#', { qos: 1 }); };
+    const connect = () => {
+      if (clients.length) return;
+      clients = BROKERS.map(url => {
+        const c = window.mqtt.connect(url, { clientId: 'ggpr_' + Math.random().toString(16).slice(2, 12), clean: true, keepalive: 20, reconnectPeriod: 1500, connectTimeout: 8000 });
+        c.on('connect', () => { subscribe(c); refresh(); if (Net.role === 'master' && lastState) c.publish(base() + '/state', JSON.stringify(lastState), { qos: 1, retain: true }); });
+        c.on('close', refresh); c.on('offline', refresh); c.on('error', () => {});
+        c.on('message', (topic, payload) => {
+          let m; try { m = JSON.parse(payload.toString()); } catch (e) { return; }
+          if (topic === base() + '/state') { waiters.splice(0).forEach(w => w(m)); Net._in(m); }
+          else if (topic.indexOf(base() + '/peer/') === 0) { if (m.id !== me) Net._peer(m); }
+        });
+        return c;
+      });
     };
-    a.publish = s => { last = s; post({ k: 's', s }); };
-    let n = 0;
-    a.ping = p => { if (n++ % 2 === 0) post({ k: 'p', p }); };
-    Net._adapters.push(a);
+    const me = Math.random().toString(36).slice(2);
+    a.join = () => {
+      connect();
+      if (subBase && subBase !== base()) clients.forEach(c => { try { c.unsubscribe(subBase + '/#'); } catch (e) {} });
+      subBase = base(); lastState = null; clients.forEach(subscribe);
+    };
+    a.publish = (s, persist) => {
+      lastState = s; const body = JSON.stringify(s);
+      clients.forEach(c => { if (c.connected) c.publish(base() + '/state', body, { qos: persist ? 1 : 0, retain: true }); });
+    };
+    a.ping = p => { if (!p.role) return; const body = JSON.stringify(Object.assign({ id: me }, p)); clients.forEach(c => { if (c.connected) c.publish(base() + '/peer/' + p.role, body, { qos: 0 }); }); };
+    a.load = () => new Promise(res => { waiters.push(res); setTimeout(() => res(null), 3500); });
+    Net._adapters.unshift(a);
+    connect();
   })();
 
   setTimeout(() => Net._status(), 0);

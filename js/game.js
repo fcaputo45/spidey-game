@@ -34,13 +34,14 @@
     if (r === 'hunter') initHunter(); else initMaster();
     show(r);
   }
-  $('codeInput').value = cleanCode(store.get('ggpr.code', 'NATALE'));
+  const qc = (location.search.match(/[?&]c=([A-Za-z0-9]+)/) || [])[1];
+  $('codeInput').value = cleanCode(qc || store.get('ggpr.code', 'NATALE'));
   $('goHunter').onclick = () => enter('hunter');
   $('goMaster').onclick = () => enter('master');
   $('hExit').onclick = goHome; $('mExit').onclick = goHome;
   Net.onStatus(() => {
     const l = Net.label();
-    $('homeNet').textContent = l + (Net.mode === 'locale' ? ' — demo tra schede dello stesso browser' : Net.mode === 'claude' ? ' — pronto per due dispositivi' : '');
+    $('homeNet').textContent = l + (Net.mode === 'locale' ? ' — demo tra schede dello stesso browser' : Net.live ? ' — pronto per due dispositivi' : '');
     $('hNet').textContent = l; $('mNet').textContent = l;
   });
 
@@ -315,7 +316,7 @@
     $('mFound').disabled = !h;
     $('master').dataset.phase = s.phase;
     const key = JSON.stringify(s.skin) + s.total; if (key !== lastCfg) { lastCfg = key; renderCfg(); }
-    $('mFoot').textContent = Net.mode === 'claude' ? 'Collegamento live attivo: il cacciatore apre questa stessa pagina con il codice ' + s.code + '.' : Net.mode === 'locale' ? 'Modalità demo: funziona solo tra schede dello stesso browser.' : Net.mode === 'ntfy' ? 'Collegamento tramite ntfy.sh (sperimentale).' : 'Nessun collegamento disponibile.';
+    $('mFoot').textContent = Net.mode === 'claude' ? 'Collegamento live attivo: il cacciatore apre questa stessa pagina con il codice ' + s.code + '.' : Net.mode === 'locale' ? 'Modalità demo: funziona solo tra schede dello stesso browser.' : Net.mode === 'mqtt' ? 'Collegamento live attivo: il cacciatore apre lo stesso link con il codice ' + s.code + '.' : 'Nessun collegamento disponibile.';
   }
 
   $('mStart').onclick = () => act(s => { s.phase = 'play'; s.running = true; s.cur = 0; s.prox = 0; s.timeLeft = s.total; s.fx = null; });
