@@ -1,6 +1,6 @@
 # Green Goblin · Pumpkin Radar
 
-Caccia al tesoro in casa per due: il **Cacciatore** usa il telefono come radar, il **Goblin Master** guida la caccia dalla centrale di controllo.
+Caccia al tesoro in casa per due: il **Goblin Master** prepara la partita (tema, oggetti, tempo, difficoltà, aiuti, punteggio) e la guida dalla plancia; il **Cacciatore** usa il telefono come radar. Ogni apertura crea un codice stanza nuovo: i due telefoni devono usare lo stesso.
 
 - `index.html`, `css/`, `js/`, `assets/`: sito statico, nessuna dipendenza.
 - `js/net.js`: collegamento realtime con adattatori intercambiabili (Claude room+db, BroadcastChannel locale, MQTT su broker pubblici gratuiti per il sito pubblico).

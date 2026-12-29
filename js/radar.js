@@ -9,13 +9,6 @@
     violet: { name: 'Viola',       rgb: [199, 125, 255] }
   };
   const STYLES = { sweep: 'Fascio', rings: 'Sonar', arcs: 'Onde', cross: 'Mirino', pulse: 'Battito' };
-  const TARGETS = {
-    pumpkin: { name: 'Zucca',   src: ['assets/pumpkin.webp', 'assets/pumpkin_glow.webp', 'assets/pumpkin_glow.webp', 'assets/pumpkin_target.webp'] },
-    gift:    { name: 'Regalo',  src: ['assets/gift_purple.webp'] },
-    ball:    { name: 'Pallina', src: ['assets/orn3.webp'] },
-    star:    { name: 'Stella',  src: ['assets/star.webp'] },
-    hat:     { name: 'Cappello', src: ['assets/hat.webp'] }
-  };
   const SPEED = [0.55, 1, 1.9, 3.2];
 
   function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
@@ -150,19 +143,35 @@
     ctx.restore();
   }
 
+  /* Icone degli oggetti: 'a:nome' = immagine in assets/, 'e:🔑' = emoji (qualsiasi tema) */
+  const ASSET_ICONS = ['pumpkin', 'gift_purple', 'gift_red', 'orn1', 'orn2', 'orn3', 'orn4', 'star', 'hat', 'candy', 'stocking', 'tree'];
+  const EMOJI_ICONS = ['🎁', '🔑', '💎', '🧸', '📦', '🍬', '🍫', '🥚', '⚽', '📖', '👟', '🧦', '🪙', '🧩', '🚗', '🦆', '🐰', '💌', '🎈', '👑', '🦴', '🧪', '🕶', '🔦'];
+  const Icons = {
+    assets: ASSET_ICONS, emoji: EMOJI_ICONS,
+    all() { return ASSET_ICONS.map(a => 'a:' + a).concat(EMOJI_ICONS.map(e => 'e:' + e)); },
+    /* mette l'icona dentro el senza mai interpretare testo altrui come HTML */
+    put(el, key, variant) {
+      key = String(key || 'a:pumpkin'); const tag = key + '|' + (variant || '');
+      if (el.dataset.icon === tag) return; el.dataset.icon = tag; el.textContent = '';
+      const name = key.slice(2);
+      if (key[0] === 'a' && ASSET_ICONS.includes(name)) {
+        const im = document.createElement('img'); im.alt = '';
+        im.src = 'assets/' + (name === 'pumpkin' && variant ? 'pumpkin_' + variant : name) + '.webp'; el.appendChild(im);
+      } else { const sp = document.createElement('span'); sp.className = 'emo'; sp.textContent = Array.from(name).slice(0, 4).join('') || '🎁'; el.appendChild(sp); }
+    }
+  };
+
   /* posizione/aspetto del bersaglio in base alla vicinanza */
-  function target(img, o, t) {
-    const skin = o.skin || {}, T = TARGETS[skin.target] || TARGETS.pumpkin;
-    const prox = o.prox;
-    if (o.idle || prox < 0) { img.style.opacity = 0; return; }
-    const src = T.src[Math.min(prox, T.src.length - 1)];
-    if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; }
+  function target(el, o, t) {
+    const skin = o.skin || {}, prox = o.prox;
+    if (o.idle || prox < 0) { el.style.opacity = 0; return; }
+    Icons.put(el, o.icon, [null, 'glow', 'glow', 'target'][prox]);
     const op = [0.10, 0.38, 0.75, 1][prox], sc = [0.42, 0.62, 0.85, 1.08][prox], dist = [34, 22, 10, 0][prox];
     const a = t / 2600 + 1.2, throb = 1 + Math.sin(t / (520 - prox * 130)) * (0.03 + prox * 0.025);
     const jx = o.jam ? (Math.random() - 0.5) * 6 : 0;
-    img.style.opacity = o.jam ? op * (0.4 + Math.random() * 0.6) : op;
-    img.style.transform = 'translate(-50%,-50%) translate(' + (Math.cos(a) * dist + jx) + '%,' + (Math.sin(a) * dist) + '%) scale(' + (sc * throb) + ')';
-    img.style.filter = prox >= 2 ? 'drop-shadow(0 0 ' + (8 + prox * 6) + 'px ' + rgba((COLORS[skin.color] || COLORS.acid).rgb, 0.9) + ')' : 'saturate(' + (0.5 + prox * 0.3) + ')';
+    el.style.opacity = o.jam ? op * (0.4 + Math.random() * 0.6) : op;
+    el.style.transform = 'translate(-50%,-50%) translate(' + (Math.cos(a) * dist + jx) + '%,' + (Math.sin(a) * dist) + '%) scale(' + (sc * throb) + ')';
+    el.style.filter = prox >= 2 ? 'drop-shadow(0 0 ' + (8 + prox * 6) + 'px ' + rgba((COLORS[skin.color] || COLORS.acid).rgb, 0.9) + ')' : 'saturate(' + (0.5 + prox * 0.3) + ')';
   }
 
   function fit(canvas) {
@@ -171,5 +180,6 @@
     return canvas.width;
   }
 
-  window.Radar = { draw, target, fit, COLORS, STYLES, TARGETS };
+  window.Radar = { draw, target, fit, COLORS, STYLES };
+  window.Icons = Icons;
 })();

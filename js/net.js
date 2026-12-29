@@ -13,7 +13,7 @@
     _onState: () => {}, _onPeers: () => {}, _onStatus: () => {},
     _adapters: [], _hunterSeen: 0, _masterSeen: 0,
     onState(f) { this._onState = f; }, onPeers(f) { this._onPeers = f; }, onStatus(f) { this._onStatus = f; },
-    _in(s) { if (s && typeof s === 'object' && s.code === this.code && Array.isArray(s.found)) this._onState(s); },
+    _in(s) { if (s && typeof s === 'object' && s.code === this.code && s.v === 2 && Array.isArray(s.st)) this._onState(s); },
     _peer(p) {
       if (!p || p.code !== this.code) return;
       if (p.role === 'hunter') { this._hunterSeen = Date.now(); this._hunterExtra = p; }
@@ -38,6 +38,7 @@
       const ping = () => { for (const a of this._adapters) { try { a.ping && a.ping(Object.assign({ code: this.code, role: this.role }, this._extra || {})); } catch (e) {} } };
       ping(); this._pingT = setInterval(ping, 2000);
     },
+    pingNow() { for (const a of this._adapters) { try { a.ping && this.role && a.ping(Object.assign({ code: this.code, role: this.role }, this._extra || {})); } catch (e) {} } },
     stop() { clearInterval(this._pingT); this.role = null; for (const a of this._adapters) { try { a.ping && a.ping({ code: this.code, role: null }); } catch (e) {} } },
     /* legge lo stato salvato (per chi entra dopo o ricarica) */
     async load() {
@@ -85,7 +86,7 @@
       if (room) { try { room.emit('s', s).catch(() => {}); } catch (e) {} }
       if (db && persist) { pending = s; flush(); }
     };
-    a.ping = p => { if (room) { try { room.presence({ role: p.role, code: p.code, inv: p.inv || 0 }).catch(() => {}); } catch (e) {} } };
+    a.ping = p => { if (room) { try { room.presence({ role: p.role, code: p.code, inv: p.inv || 0, help: p.help || 0, gid: p.gid || '' }).catch(() => {}); } catch (e) {} } };
     a.join = sub;
     a.load = async () => {
       if (!db) return null;
@@ -94,7 +95,7 @@
       return null;
     };
     Net._adapters.unshift(a);
-    const scanPeers = peers => { for (const p of peers || []) { if (!p.sameTab && p.presence) Net._peer({ role: p.presence.role, code: p.presence.code, inv: p.presence.inv }); } };
+    const scanPeers = peers => { for (const p of peers || []) { if (!p.sameTab && p.presence) Net._peer({ role: p.presence.role, code: p.presence.code, inv: p.presence.inv, help: p.presence.help, gid: p.presence.gid }); } };
     window.claude.use('room').then(r => {
       if (!r) return;
       room = r;
